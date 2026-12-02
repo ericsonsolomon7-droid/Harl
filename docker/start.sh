@@ -4,6 +4,15 @@ set -e
 PORT="${PORT:-8080}"
 sed -i "s/8080/$PORT/g" /etc/apache2/sites-available/000-default.conf
 
+for module in mpm_event mpm_worker; do
+  module_file="/etc/apache2/mods-enabled/$module.load"
+  if [ -e "$module_file" ] || [ -L "$module_file" ]; then
+    a2dismod "$module"
+  fi
+done
+a2enmod mpm_prefork
+apache2ctl -t
+
 pdf_upload_directory=/var/www/html/storage/uploads/ebooks
 seller_upload_directory="$pdf_upload_directory/sellers"
 public_seller_upload_directory=/var/www/html/public/uploads/sellers
