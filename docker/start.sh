@@ -4,6 +4,12 @@ set -e
 PORT="${PORT:-8080}"
 sed -i "s/8080/$PORT/g" /etc/apache2/sites-available/000-default.conf
 
+pdf_upload_directory=/var/www/html/storage/uploads/ebooks
+seller_upload_directory=/var/www/html/public/uploads/sellers
+mkdir -p "$pdf_upload_directory" "$seller_upload_directory"
+chown www-data:www-data "$pdf_upload_directory" "$seller_upload_directory"
+chmod 0750 "$pdf_upload_directory" "$seller_upload_directory"
+
 railway_database_url="${MYSQL_URL:-${MYSQLDATABASE_URL:-${DATABASE_URL:-}}}"
 railway_host=""
 railway_port=""

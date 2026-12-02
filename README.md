@@ -86,6 +86,12 @@ Static checks for required tables, sample books, catalogue filters, customer/adm
 4. In the Paystack dashboard, configure the webhook URL as `<APP_URL>/paystack-webhook.php`. The webhook validates `x-paystack-signature`; both callback and webhook independently verify the reference, amount, currency, and BookHub order metadata against Paystack's API.
 5. Test successful and abandoned payments with Paystack test credentials before switching to live keys. A browser redirect alone never marks an order paid. Refunds must currently be handled and reconciled manually in the Paystack dashboard.
 
+### Railway deployment
+
+The production site is hosted at `https://harl-production.up.railway.app`. Attach persistent Railway volumes to the Harl service at both `/var/www/html/storage/uploads/ebooks` (private book PDFs) and `/var/www/html/public/uploads/sellers` (seller logos and book covers). The container startup prepares these directories for Apache; uploaded files otherwise may be lost when the service is redeployed.
+
+Set `APP_URL=https://harl-production.up.railway.app`, `PAYSTACK_CALLBACK_URL=https://harl-production.up.railway.app/paystack-callback.php`, and the Paystack secret key in Railway's service variables. Configure the Paystack webhook as `https://harl-production.up.railway.app/paystack-webhook.php`. Keep live keys in Railway, never in GitHub or chat. For an existing production database, back it up and verify which migrations have already run before applying any; do not import the fresh-install schema over it.
+
 ## BookHub Ghana marketplace and digital library
 
 The storefront is branded BookHub Ghana (“Where Readers, Authors & Bookshops Meet”). Existing `customer` accounts are readers; approved `seller` accounts can register as authors, bookshops, publishers, or other sellers. Both seller types use the protected seller portal and administrator-reviewed listings.
