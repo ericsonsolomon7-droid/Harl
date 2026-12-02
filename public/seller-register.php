@@ -30,6 +30,7 @@ $csrfToken = csrfToken();
 $errorMessage = '';
 $successMessage = '';
 $sellerTypes = [
+    'author' => 'Author',
     'individual' => 'Individual seller',
     'bookstore' => 'Bookstore',
     'publisher' => 'Publisher',

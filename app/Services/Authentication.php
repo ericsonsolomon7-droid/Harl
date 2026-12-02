@@ -91,6 +91,16 @@ final class Authentication
 
         $update = $this->pdo->prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = :user_id');
         $update->execute(['user_id' => (int) $user['id']]);
+        $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+        $ipAddress = is_string($remoteAddress) ? inet_pton($remoteAddress) : false;
+        $audit = $this->pdo->prepare(
+            'INSERT INTO audit_logs (user_id, action, details, ip_address)
+             VALUES (:user_id, \'auth.login\', :details, :ip_address)'
+        );
+        $audit->bindValue(':user_id', (int) $user['id'], PDO::PARAM_INT);
+        $audit->bindValue(':details', json_encode(['method' => 'password'], JSON_THROW_ON_ERROR), PDO::PARAM_STR);
+        $audit->bindValue(':ip_address', $ipAddress === false ? null : $ipAddress, $ipAddress === false ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $audit->execute();
         unset($user['password_hash'], $user['status']);
 
         return $user;
@@ -122,6 +132,17 @@ final class Authentication
                 'INSERT INTO wishlists (user_id, name) VALUES (:user_id, \'My wishlist\')'
             );
             $wishlist->execute(['user_id' => $userId]);
+
+            $audit = $this->pdo->prepare(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address)
+                 VALUES (:user_id, \'auth.registered\', :details, :ip_address)'
+            );
+            $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+            $ipAddress = is_string($remoteAddress) ? inet_pton($remoteAddress) : false;
+            $audit->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $audit->bindValue(':details', json_encode(['role' => 'customer'], JSON_THROW_ON_ERROR), PDO::PARAM_STR);
+            $audit->bindValue(':ip_address', $ipAddress === false ? null : $ipAddress, $ipAddress === false ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $audit->execute();
 
             $this->recordAttempt($email, 'registration', true);
             $this->pdo->commit();
@@ -219,6 +240,16 @@ final class Authentication
                 'seller_id' => $sellerId,
                 'details' => json_encode(['status' => 'pending'], JSON_THROW_ON_ERROR),
             ]);
+            $audit = $this->pdo->prepare(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address)
+                 VALUES (:user_id, \'seller.application_submitted\', :details, :ip_address)'
+            );
+            $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+            $ipAddress = is_string($remoteAddress) ? inet_pton($remoteAddress) : false;
+            $audit->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $audit->bindValue(':details', json_encode(['seller_id' => $sellerId], JSON_THROW_ON_ERROR), PDO::PARAM_STR);
+            $audit->bindValue(':ip_address', $ipAddress === false ? null : $ipAddress, $ipAddress === false ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $audit->execute();
 
             $this->recordAttempt((string) $data['email'], 'registration', true);
             $this->pdo->commit();

@@ -108,7 +108,7 @@ final class Administration
             }
 
             if ($newStatus === 'cancelled') {
-                if ($order['payment_status'] !== 'unpaid') {
+                if (!in_array($order['payment_status'], ['unpaid', 'failed'], true)) {
                     throw new DomainException('Paid orders require payment reconciliation before cancellation.');
                 }
                 $this->restoreOrderStock($administratorId, $orderId, (string) $order['order_number']);
@@ -175,6 +175,45 @@ final class Administration
 
             $update = $this->pdo->prepare('UPDATE orders SET payment_status = \'paid\' WHERE id = :order_id');
             $update->execute(['order_id' => $orderId]);
+            $digitalItems = $this->pdo->prepare(
+                'SELECT DISTINCT oi.book_id, oi.book_title
+                 FROM order_items oi
+                 INNER JOIN books b ON b.id = oi.book_id
+                 WHERE oi.order_id = :order_id AND b.full_pdf IS NOT NULL'
+            );
+            $digitalItems->execute(['order_id' => $orderId]);
+            $purchase = $this->pdo->prepare(
+                'INSERT IGNORE INTO purchases (user_id, book_id, order_id)
+                 VALUES (:user_id, :book_id, :order_id)'
+            );
+            $audit = $this->pdo->prepare(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address)
+                 VALUES (:user_id, \'ebook.purchased\', :details, :ip_address)'
+            );
+            $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+            $ipAddress = is_string($remoteAddress) ? inet_pton($remoteAddress) : false;
+            foreach ($digitalItems->fetchAll() as $digitalItem) {
+                $purchase->execute([
+                    'user_id' => (int) $order['user_id'],
+                    'book_id' => (int) $digitalItem['book_id'],
+                    'order_id' => $orderId,
+                ]);
+                if ($purchase->rowCount() === 1) {
+                    $audit->bindValue(':user_id', $administratorId, PDO::PARAM_INT);
+                    $audit->bindValue(
+                        ':details',
+                        json_encode([
+                            'reader_id' => (int) $order['user_id'],
+                            'book_id' => (int) $digitalItem['book_id'],
+                            'book_title' => (string) $digitalItem['book_title'],
+                            'order_id' => $orderId,
+                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        PDO::PARAM_STR
+                    );
+                    $audit->bindValue(':ip_address', $ipAddress === false ? null : $ipAddress, $ipAddress === false ? PDO::PARAM_NULL : PDO::PARAM_STR);
+                    $audit->execute();
+                }
+            }
             $this->logActivity($administratorId, 'order.cod_collected', $orderId, [
                 'order_number' => (string) $order['order_number'],
                 'amount' => (string) $order['total_amount'],
@@ -328,7 +367,7 @@ final class Administration
 
     public function reviewBook(int $administratorId, int $bookId, string $action, string $reason): void
     {
-        $statusByAction = ['approve' => 'approved', 'reject' => 'rejected', 'revision' => 'revision_requested', 'suspend' => 'suspended'];
+        $statusByAction = ['approve' => 'active', 'reject' => 'rejected', 'revision' => 'revision_requested', 'suspend' => 'suspended'];
         if (!isset($statusByAction[$action])) {
             throw new DomainException('Choose a valid book action.');
         }
@@ -615,7 +654,7 @@ final class Administration
     private function lockOrder(int $orderId): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT id, order_number, order_status, payment_method, payment_status, total_amount, currency
+            'SELECT id, user_id, order_number, order_status, payment_method, payment_status, total_amount, currency
              FROM orders WHERE id = :order_id FOR UPDATE'
         );
         $statement->execute(['order_id' => $orderId]);

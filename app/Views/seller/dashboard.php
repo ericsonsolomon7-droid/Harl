@@ -40,5 +40,13 @@
         <?php foreach ($notifications as $notification): ?><article><h3><?= escapeHtml($notification['title']) ?></h3><p><?= escapeHtml($notification['message']) ?></p><small><?= escapeHtml(date('M j, Y g:i a', strtotime($notification['created_at']))) ?></small></article><?php endforeach; ?>
       <?php endif; ?>
     </section>
+    <?php if ($seller['verification_status'] === 'approved'): ?>
+      <section class="customer-panel">
+        <div class="customer-section-heading">
+          <div><span class="eyebrow">CATALOGUE</span><h2>Seller listings</h2></div>
+          <a class="button button-dark" href="<?= escapeHtml($basePath) ?>/seller/books.php">Manage book listings</a>
+        </div>
+      </section>
+    <?php endif; ?>
   <?php endif; ?>
 </main>

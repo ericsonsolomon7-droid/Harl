@@ -170,8 +170,18 @@ final class CustomerCart
         return $this->buildQuote($userId, $cartId, $addressId, $couponCode, false);
     }
 
-    public function placeOrder(int $userId, int $addressId, string $couponCode, array $expectedQuote): string
-    {
+    public function placeOrder(
+        int $userId,
+        int $addressId,
+        string $couponCode,
+        array $expectedQuote,
+        string $paymentMethod = 'cash_on_delivery'
+    ): string {
+        if (!in_array($paymentMethod, ['cash_on_delivery', 'paystack'], true)) {
+            throw new DomainException('Choose a supported payment method.');
+        }
+        $paymentStatus = $paymentMethod === 'paystack' ? 'pending' : 'unpaid';
+
         $this->pdo->beginTransaction();
         try {
             $cartId = $this->getOrCreateCartId($userId);
@@ -215,7 +225,7 @@ final class CustomerCart
                      delivery_address, delivery_landmark, delivery_instructions)
                  VALUES
                     (:order_number, :user_id, :coupon_id, :currency, :subtotal, :discount_amount, :delivery_fee,
-                     :tax_amount, :total_amount, \'cash_on_delivery\', \'unpaid\', \'pending\',
+                     :tax_amount, :total_amount, :payment_method, :payment_status, \'pending\',
                      :recipient_name, :recipient_email, :recipient_phone, :delivery_region, :delivery_city,
                      :delivery_address, :delivery_landmark, :delivery_instructions)'
             );
@@ -229,6 +239,8 @@ final class CustomerCart
                 'delivery_fee' => self::money($quote['delivery_cents']),
                 'tax_amount' => self::money($quote['tax_cents']),
                 'total_amount' => self::money($quote['total_cents']),
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
                 'recipient_name' => $address['recipient_name'],
                 'recipient_email' => $customer['email'],
                 'recipient_phone' => $address['phone'],
@@ -290,10 +302,11 @@ final class CustomerCart
 
             $payment = $this->pdo->prepare(
                 'INSERT INTO payments (order_id, provider, amount, currency, status)
-                 VALUES (:order_id, \'cash_on_delivery\', :amount, :currency, \'pending\')'
+                 VALUES (:order_id, :provider, :amount, :currency, \'pending\')'
             );
             $payment->execute([
                 'order_id' => $orderId,
+                'provider' => $paymentMethod,
                 'amount' => self::money($quote['total_cents']),
                 'currency' => $quote['currency'],
             ]);
@@ -312,6 +325,28 @@ final class CustomerCart
                     'discount_amount' => self::money($quote['discount_cents']),
                 ]);
             }
+
+            $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+            $ipAddress = is_string($remoteAddress) ? inet_pton($remoteAddress) : false;
+            $audit = $this->pdo->prepare(
+                'INSERT INTO audit_logs (user_id, action, details, ip_address)
+                 VALUES (:user_id, \'order.placed\', :details, :ip_address)'
+            );
+            $audit->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $audit->bindValue(
+                ':details',
+                json_encode([
+                    'order_id' => $orderId,
+                    'order_number' => $orderNumber,
+                    'amount' => self::money($quote['total_cents']),
+                    'currency' => $quote['currency'],
+                    'payment_method' => $paymentMethod,
+                    'payment_status' => $paymentStatus,
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                PDO::PARAM_STR
+            );
+            $audit->bindValue(':ip_address', $ipAddress === false ? null : $ipAddress, $ipAddress === false ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $audit->execute();
 
             $clearCart = $this->pdo->prepare('DELETE FROM cart_items WHERE cart_id = :cart_id');
             $clearCart->execute(['cart_id' => $cartId]);

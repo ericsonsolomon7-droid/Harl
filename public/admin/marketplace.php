@@ -29,7 +29,7 @@ $basePath = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
 $basePath = $basePath === '/' || $basePath === '.' ? '' : rtrim($basePath, '/');
 $section = is_string($_GET['section'] ?? null) && in_array($_GET['section'], ['sellers', 'books'], true) ? $_GET['section'] : 'sellers';
 $sellerStatuses = ['pending', 'under_review', 'approved', 'rejected', 'suspended'];
-$bookStatuses = ['pending_review', 'under_review', 'approved', 'rejected', 'revision_requested', 'suspended', 'archived'];
+$bookStatuses = ['pending_review', 'under_review', 'active', 'approved', 'rejected', 'revision_requested', 'suspended', 'archived'];
 $status = is_string($_GET['status'] ?? null) ? trim($_GET['status']) : '';
 $status = in_array($status, $section === 'sellers' ? $sellerStatuses : $bookStatuses, true) ? $status : null;
 $search = is_string($_GET['q'] ?? null) ? substr(trim($_GET['q']), 0, 100) : '';

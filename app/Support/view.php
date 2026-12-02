@@ -43,8 +43,12 @@ function bookCoverPath(mixed $path): ?string
         return null;
     }
 
+    if (preg_match('#\Ahttps://covers\.openlibrary\.org/b/isbn/[0-9X-]{10,13}-(?:S|M|L)\.jpg\z#iD', $path)) {
+        return $path;
+    }
+
     $normalized = str_replace('\\', '/', $path);
-    if (!preg_match('#\A(?:assets/covers|uploads/books)/[A-Za-z0-9._/-]+\.(?:jpe?g|png|webp)\z#iD', $normalized)) {
+    if (!preg_match('#\A(?:assets/covers|uploads/books|uploads/sellers)/[A-Za-z0-9._/-]+\.(?:jpe?g|png|webp)\z#iD', $normalized)) {
         return null;
     }
 

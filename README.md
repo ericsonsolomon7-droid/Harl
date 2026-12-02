@@ -1,10 +1,10 @@
-# Online Bookstore Management System
+# BookHub Ghana
 
 A PHP 8+ and MySQL bookstore application for local development with XAMPP. The system will use server-rendered HTML, custom CSS, vanilla JavaScript, and PDO; it will not depend on a PHP framework or frontend framework.
 
 ## Project status
 
-Phases 1–8 now have implementation foundations: the normalized MySQL schema, PDO connection helper, responsive database-backed storefront and catalogue, protected customer accounts, database-backed cart, and transactional Cash-on-Delivery orders. A first protected admin overview/order desk now supports guarded status changes, COD collection records, and cancellation stock restoration. Runtime checks are pending because PHP/MySQL command-line tools are unavailable in this workspace.
+The normalized MySQL schema, PDO connection helper, responsive database-backed storefront, protected customer accounts, seller portal, and transactional checkout are implemented. Checkout supports Cash on Delivery and Paystack-hosted card/mobile-money payments. Paystack payments are only marked paid after the server verifies the transaction; signed webhooks and the customer return callback both use the same verification and settlement flow. PHP/MySQL runtime checks are pending because command-line tools are unavailable in this workspace.
 
 ## Planned implementation
 
@@ -15,8 +15,8 @@ Phases 1–8 now have implementation foundations: the normalized MySQL schema, P
 5. **Authentication and access control — implemented, runtime unverified** — add session/CSRF protections, customer sign-in and registration, throttling, and role-check helpers.
 6. **Customer accounts — implemented, runtime unverified** — add protected profile/password settings, address management, wishlist management, and paginated order history.
 7. **Cart and checkout — implemented, runtime unverified** — persist customer carts, calculate totals from current database prices/settings, and validate coupons, addresses, and stock.
-8. **Orders and inventory — partially implemented, runtime unverified** — place Cash-on-Delivery orders transactionally, deduct stock, record inventory movements, manage order transitions, and restore eligible unpaid cancellations; catalogue/inventory administration and refunds remain.
-9. **Payments — partial, runtime unverified** — Cash on Delivery is recorded as unpaid until an administrator records collection; online provider adapters and reconciliation remain unconfigured.
+8. **Orders and inventory — partially implemented, runtime unverified** — place Cash-on-Delivery and Paystack orders transactionally, deduct stock, record inventory movements, manage order transitions, and restore eligible unpaid/failed cancellations; catalogue/inventory administration and refunds remain.
+9. **Payments — implemented, runtime unverified** — Paystack hosted checkout, transaction verification, signed webhooks, retry handling, and digital-book entitlements; Cash on Delivery remains unpaid until an administrator records collection. Refund processing is not implemented.
 10. **Administration — partially implemented, runtime unverified** — protected real-query overview and order desk; catalogue, customer, and direct inventory management remain.
 11. **Reports** — build database-backed analytics, printable reports, and CSV export.
 12. **Notifications and reviews** — add configurable email delivery and moderated, purchase-verified reviews.
@@ -72,8 +72,26 @@ This workspace's ignored `.env` is configured to connect to the existing XAMPP d
 
 ## Validation status
 
-JavaScript syntax and static checks for required tables, sample books, catalogue filters, customer/admin authorization and ownership filters, CSRF-protected POST forms, CSS balance, and whitespace passed. Customer checkout stores Cash on Delivery as unpaid, recalculates coupons and totals on the server, and uses a database transaction for orders, order items, stock deductions, inventory logs, payment records, shipments, and cart clearing. Admin cancellation/restock and COD collection changes are also transactional and activity-logged. PHP linting and MySQL import/queries have not been run because their command-line tools are unavailable in this workspace.
+Static checks for required tables, sample books, catalogue filters, customer/admin authorization, CSRF-protected POST forms, CSS balance, and whitespace passed. Checkout recalculates coupons and totals on the server and transactionally stores orders, stock deductions, payment records, shipments, and cart clearing. Paystack callback/webhook settlement checks the provider reference, exact GHS amount, currency, and order metadata before recording payment or granting digital-book access. Admin cancellation/restock and COD collection are also transactional and activity-logged. PHP linting, live Paystack tests, and MySQL import/queries have not been run because the required command-line tools and credentials are unavailable in this workspace.
 
 ## Configuration
 
 `.env.example` contains non-secret development placeholders only. Use environment-specific values in `.env`; do not store live credentials or provider API keys in source control.
+
+### Paystack checkout
+
+1. Enable the PHP cURL extension (`extension=curl` in XAMPP's `php.ini`). The Docker image installs the extension automatically.
+2. Set `PAYSTACK_SECRET_KEY` in `.env` to a Paystack test key while developing. Never put the key in PHP, browser JavaScript, or a committed file. The online option appears only when a valid key and cURL are available.
+3. Keep `APP_URL` set to the externally reachable base URL of the `public/` directory. Paystack returns to `PAYSTACK_CALLBACK_URL` when set; otherwise, the app uses `<APP_URL>/paystack-callback.php`. Non-local callback URLs must use HTTPS.
+4. In the Paystack dashboard, configure the webhook URL as `<APP_URL>/paystack-webhook.php`. The webhook validates `x-paystack-signature`; both callback and webhook independently verify the reference, amount, currency, and BookHub order metadata against Paystack's API.
+5. Test successful and abandoned payments with Paystack test credentials before switching to live keys. A browser redirect alone never marks an order paid. Refunds must currently be handled and reconciled manually in the Paystack dashboard.
+
+## BookHub Ghana marketplace and digital library
+
+The storefront is branded BookHub Ghana (“Where Readers, Authors & Bookshops Meet”). Existing `customer` accounts are readers; approved `seller` accounts can register as authors, bookshops, publishers, or other sellers. Both seller types use the protected seller portal and administrator-reviewed listings.
+
+The schema at `database/bookstore.sql` includes the digital-library tables and columns for a fresh installation. When upgrading an existing installation created before this feature, back up the database and run `database/migrations/002_digital_library.sql` once after the marketplace migration. Keep the Apache document root at `public/`; uploaded full and sample PDFs are stored under `storage/uploads/ebooks`, outside the public directory. Sellers must upload a separate sample PDF containing no more than the first five pages and a full-book PDF. The application serves the sample publicly and serves a full PDF only when a matching purchase is linked to a paid, non-cancelled order.
+
+Order payment processing supports Cash on Delivery and Paystack checkout. The admin records a COD collection only after payment is received; Paystack orders are marked paid only after server-side verification, and verified payments create ebook entitlements. Card and supported mobile-money options are provided by Paystack's hosted checkout; provider availability is controlled by the Paystack account. Other direct MoMo integrations and refund processing are not implemented.
+
+`public/my-library.php` lists available previews and owned books. `public/read-book.php` enforces server-side PDF access, `public/services.php` describes author and bookshop services, `public/location.php` stores contact requests, and the admin pages provide paid-sales reports, user status management, and audit history. Reviews are accepted only from a customer with a paid, non-cancelled order containing that book.

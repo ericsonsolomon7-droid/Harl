@@ -22,6 +22,8 @@ $basePath = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
 $basePath = $basePath === '/' || $basePath === '.' ? '' : rtrim($basePath, '/');
 $pageTitle = 'Book details';
 $searchQuery = '';
+$hasPurchased = false;
+$hasDigitalEntitlement = false;
 
 if ($slug === '') {
     http_response_code(404);
@@ -43,6 +45,32 @@ try {
                 'exclude_id' => (int) $book['id'],
                 'sort' => 'popular',
             ], 4, 0);
+        $viewer = $_SESSION['user'] ?? null;
+        if (is_array($viewer) && ($viewer['role'] ?? null) === 'customer') {
+            $ownedStatement = $pdo->prepare(
+                'SELECT EXISTS (
+                    SELECT 1 FROM orders o
+                    INNER JOIN order_items oi ON oi.order_id = o.id
+                    WHERE o.user_id = :purchase_user_id AND oi.book_id = :purchased_book_id
+                      AND o.payment_status = \'paid\' AND o.order_status <> \'cancelled\'
+                 ) AS has_purchased,
+                 EXISTS (
+                    SELECT 1 FROM purchases p
+                    INNER JOIN orders o ON o.id = p.order_id
+                    WHERE p.user_id = :ebook_user_id AND p.book_id = :ebook_book_id
+                      AND o.payment_status = \'paid\' AND o.order_status <> \'cancelled\'
+                 ) AS has_digital_entitlement'
+            );
+            $ownedStatement->execute([
+                'purchase_user_id' => (int) $viewer['id'],
+                'purchased_book_id' => (int) $book['id'],
+                'ebook_user_id' => (int) $viewer['id'],
+                'ebook_book_id' => (int) $book['id'],
+            ]);
+            $ownership = $ownedStatement->fetch();
+            $hasPurchased = (int) $ownership['has_purchased'] === 1;
+            $hasDigitalEntitlement = (int) $ownership['has_digital_entitlement'] === 1;
+        }
     } else {
         $reviews = [];
         $relatedBooks = [];
@@ -77,7 +105,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
   <section class="book-detail">
     <div class="detail-cover cover-tone-<?= (int) $book['id'] % 6 ?>">
       <?php if ($coverPath !== null): ?>
-        <img src="<?= escapeHtml($basePath . '/' . $coverPath) ?>" alt="Cover of <?= escapeHtml($book['title']) ?>">
+        <img src="<?= escapeHtml(str_starts_with($coverPath, 'https://') ? $coverPath : $basePath . '/' . $coverPath) ?>" alt="Cover of <?= escapeHtml($book['title']) ?>">
       <?php else: ?>
         <span class="cover-category"><?= escapeHtml($book['category_name'] ?? 'BOOKS') ?></span>
         <span class="detail-cover-initial" aria-hidden="true"><?= escapeHtml(strtoupper(substr((string) $book['title'], 0, 1))) ?></span>
@@ -127,6 +155,16 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
         <a class="text-link wishlist-signin-link" href="<?= escapeHtml($basePath) ?>/login.php">Sign in to save this book <span aria-hidden="true">→</span></a>
       <?php endif; ?>
       <div class="detail-description"><?= nl2br(escapeHtml($book['description'])) ?></div>
+      <?php if (!empty($book['sample_pdf'])): ?>
+        <section class="book-preview">
+          <h2>Read a preview</h2>
+          <p>Preview access is free. The seller-provided sample contains up to the first five pages.</p>
+          <a class="button button-outline" href="<?= escapeHtml($basePath) ?>/read-book.php?book=<?= (int) $book['id'] ?>&amp;type=sample" target="_blank" rel="noopener">Open free preview</a>
+          <?php if ($hasDigitalEntitlement): ?>
+            <a class="text-link" href="<?= escapeHtml($basePath) ?>/read-book.php?book=<?= (int) $book['id'] ?>&amp;type=full">Read full book →</a>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
       <dl class="book-metadata">
         <div><dt>ISBN</dt><dd><?= escapeHtml($book['isbn']) ?></dd></div>
         <div><dt>Publisher</dt><dd><?= escapeHtml($book['publisher_name'] ?? 'Not listed') ?></dd></div>
@@ -163,6 +201,23 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
           </article>
         <?php endforeach; ?>
       </div>
+    <?php endif; ?>
+    <?php if ($hasPurchased): ?>
+      <form class="review-form" method="post" action="<?= escapeHtml($basePath) ?>/review.php">
+        <h3>Share your review</h3>
+        <input type="hidden" name="csrf_token" value="<?= escapeHtml(csrfToken()) ?>">
+        <input type="hidden" name="book_id" value="<?= (int) $book['id'] ?>">
+        <label for="review-rating">Rating</label>
+        <select id="review-rating" name="rating" required>
+          <option value="">Choose a rating</option>
+          <?php for ($ratingOption = 5; $ratingOption >= 1; $ratingOption--): ?>
+            <option value="<?= $ratingOption ?>"><?= $ratingOption ?> / 5</option>
+          <?php endfor; ?>
+        </select>
+        <label for="review-comment">Comment (optional)</label>
+        <textarea id="review-comment" name="comment" maxlength="2000" rows="4"></textarea>
+        <button class="button button-dark" type="submit">Submit review</button>
+      </form>
     <?php endif; ?>
   </section>
 

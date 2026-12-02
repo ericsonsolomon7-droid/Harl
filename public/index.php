@@ -47,20 +47,15 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
 <main id="main-content">
   <section class="hero">
     <div class="hero-copy">
-      <span class="eyebrow">A BOOKSHOP FOR THE CURIOUS</span>
-      <h1>Somewhere between the pages, <em>you’ll find it.</em></h1>
-      <p>Meet your next favorite story. Explore thoughtful reads from Ghana and around the world.</p>
+      <span class="eyebrow">WHERE READERS, AUTHORS &amp; BOOKSHOPS MEET</span>
+      <h1>Ghana’s stories belong on <em>every bookshelf.</em></h1>
+      <p>Discover your next favorite read, meet local authors, and shop independent bookshops across Ghana.</p>
       <a class="button button-dark" href="#new-arrivals">Explore the shelves <span aria-hidden="true">→</span></a>
       <div class="hero-note"><span class="hero-note-mark">✳</span> Carefully chosen. Happily read.</div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="sun-disc"></div>
-      <div class="book-stack">
-        <div class="book book-back"><span>THE ART OF<br>BEGINNING</span></div>
-        <div class="book book-middle"><span>WIDE<br>OPEN<br>WORLDS</span></div>
-        <div class="book book-front"><span>A GOOD<br>STORY<br>STAYS</span><i>THE READING ROOM</i></div>
-      </div>
-      <span class="art-caption">THE JOY OF GETTING LOST IN A BOOK</span>
+    <div class="hero-art">
+      <img src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&amp;fit=crop&amp;w=1400&amp;q=85" alt="Warmly lit library lined with bookshelves">
+      <span class="art-caption">A HOME FOR EVERY GOOD STORY · ACCRA, GHANA</span>
     </div>
   </section>
 

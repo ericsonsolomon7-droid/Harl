@@ -1,15 +1,26 @@
 :root {
   color-scheme: light;
-  --admin-bg: #f1f3f2;
-  --admin-panel: #fff;
-  --admin-ink: #1d2c25;
-  --admin-muted: #68756c;
-  --admin-line: #dce3de;
-  --admin-green: #214434;
-  --admin-accent: #bb7551;
+  --admin-bg: #F6F0E4;
+  --admin-panel: #FFFCF6;
+  --admin-ink: #28372F;
+  --admin-muted: #68756B;
+  --admin-line: #E3DCCB;
+  --admin-green: #123B2A;
+  --admin-accent: #C4A04A;
 }
 
 * { box-sizing: border-box; }
+.admin-report { display: grid; gap: 20px; }
+.report-periods { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-periods a { padding: 8px 11px; border: 1px solid var(--admin-line); color: var(--admin-green); font-size: 11px; }
+.report-periods a.is-selected { color: #fff; border-color: var(--admin-green); background: var(--admin-green); }
+.sales-bars { display: grid; gap: 10px; margin: 8px 0 20px; }
+.sales-bar-row { display: grid; grid-template-columns: 110px minmax(60px, 1fr) 120px; align-items: center; gap: 12px; color: var(--admin-muted); font-size: 10px; }
+.sales-bar-row > div { height: 12px; background: #e9eee6; }
+.sales-bar-row i { display: block; height: 100%; background: var(--admin-accent); }
+.sales-bar-row strong { color: var(--admin-ink); text-align: right; }
+.user-status-form { margin: 0; }
+@media (max-width: 680px) { .sales-bar-row { grid-template-columns: 85px minmax(40px, 1fr) 90px; gap: 7px; font-size: 9px; } }
 body { margin: 0; color: var(--admin-ink); background: var(--admin-bg); font: 14px/1.5 'Segoe UI', Arial, sans-serif; }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; }

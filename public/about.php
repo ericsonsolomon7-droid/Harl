@@ -18,10 +18,10 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
 <main id="main-content" class="about-page">
   <section class="about-hero">
     <div>
-      <span class="eyebrow">ABOUT THE READING ROOM</span>
-      <h1>Books bring us closer to ideas, people, and possibility.</h1>
+      <span class="eyebrow">ABOUT BOOKHUB GHANA</span>
+      <h1>Where Readers, Authors &amp; Bookshops Meet.</h1>
     </div>
-    <p>We are building a thoughtful place for Ghana’s readers to discover stories, knowledge, and the books that stay with them.</p>
+    <p>We connect Ghana’s readers with authors and independent bookshops, helping every story find its readers.</p>
   </section>
 
   <section class="about-section">
@@ -30,7 +30,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
       <div>
         <span class="eyebrow">WHO WE ARE</span>
         <h2>Passionate about every reading journey</h2>
-        <p>At The Reading Room, we're passionate about connecting readers with the books they love. From bestselling fiction and timeless classics to educational and professional resources, our platform is designed to make book discovery simple, enjoyable, and accessible for everyone.</p>
+        <p>At BookHub Ghana, we're passionate about connecting readers with books they love. From Ghanaian fiction and timeless classics to educational resources, our marketplace makes discovery accessible for everyone.</p>
       </div>
     </article>
 
@@ -39,7 +39,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
       <div>
         <span class="eyebrow">OUR STORY</span>
         <h2>Created around a shared love of books</h2>
-        <p>The Reading Room was created with one goal in mind: to build a convenient online space where book lovers can explore, discover, and purchase their next great read. What started as a love for books has grown into a trusted destination for readers of all interests and ages.</p>
+        <p>BookHub Ghana was created to give readers, local authors, and bookshops a shared online space. Readers can browse a preview of digital books before their purchase unlocks the full edition.</p>
       </div>
     </article>
 
@@ -48,7 +48,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
       <div>
         <span class="eyebrow">OUR VISION</span>
         <h2>Making knowledge easier to reach</h2>
-        <p>We envision a world where every reader can easily access knowledge, inspiration, and entertainment through books. Our mission is to foster a community of lifelong learners by making quality books available to everyone, anytime and anywhere.</p>
+        <p>We envision a community where every reader can discover knowledge and inspiration, and where Ghanaian authors and bookshops can reach more people.</p>
       </div>
     </article>
   </section>
@@ -58,7 +58,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
       <span class="eyebrow">MEET THE TEAM</span>
       <h2>People behind the pages</h2>
     </div>
-    <p>Behind The Reading Room is a dedicated team of book enthusiasts, technology professionals, and customer service specialists committed to delivering an exceptional reading and shopping experience. Together, we work to bring the best books directly to our readers.</p>
+    <p>BookHub Ghana brings together book enthusiasts and local sellers to make reading and shopping for books more accessible across Ghana.</p>
   </section>
 </main>
 <?php require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Views' . DIRECTORY_SEPARATOR . 'partials' . DIRECTORY_SEPARATOR . 'footer.php'; ?>

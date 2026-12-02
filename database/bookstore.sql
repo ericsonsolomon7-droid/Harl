@@ -384,6 +384,33 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   CONSTRAINT fk_activity_logs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS purchases (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  book_id BIGINT UNSIGNED NOT NULL,
+  order_id BIGINT UNSIGNED NOT NULL,
+  purchased_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_purchases_user_book (user_id, book_id),
+  KEY idx_purchases_order (order_id),
+  CONSTRAINT fk_purchases_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_purchases_book FOREIGN KEY (book_id) REFERENCES books (id) ON DELETE CASCADE,
+  CONSTRAINT fk_purchases_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NULL,
+  action VARCHAR(120) NOT NULL,
+  details JSON NULL,
+  ip_address VARBINARY(16) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_audit_logs_user_date (user_id, created_at),
+  KEY idx_audit_logs_action_date (action, created_at),
+  CONSTRAINT fk_audit_logs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS delivery_zones (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   region VARCHAR(100) NOT NULL,
@@ -406,7 +433,7 @@ CREATE TABLE IF NOT EXISTS sellers (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   store_name VARCHAR(180) NOT NULL,
-  seller_type ENUM('individual', 'bookstore', 'publisher', 'distributor', 'educational_institution', 'other') NOT NULL,
+  seller_type ENUM('author', 'individual', 'bookstore', 'publisher', 'distributor', 'educational_institution', 'other') NOT NULL,
   description TEXT NULL,
   business_logo VARCHAR(500) NULL,
   phone VARCHAR(30) NULL,
@@ -448,6 +475,8 @@ ALTER TABLE books
   ADD COLUMN edition VARCHAR(100) NULL AFTER publication_date,
   ADD COLUMN condition_label ENUM('new', 'like_new', 'very_good', 'good', 'acceptable') NULL AFTER edition,
   ADD COLUMN supporting_document VARCHAR(500) NULL AFTER cover_image,
+  ADD COLUMN sample_pdf VARCHAR(500) NULL AFTER supporting_document,
+  ADD COLUMN full_pdf VARCHAR(500) NULL AFTER sample_pdf,
   ADD COLUMN submitted_at DATETIME NULL AFTER updated_at,
   ADD COLUMN reviewed_by BIGINT UNSIGNED NULL AFTER submitted_at,
   ADD COLUMN reviewed_at DATETIME NULL AFTER reviewed_by,
@@ -578,6 +607,15 @@ INSERT IGNORE INTO categories (name, slug, description) VALUES
   ('History', 'history', 'Ghanaian, African, and world history.'),
   ('Personal Development', 'personal-development', 'Practical guides for personal growth.');
 
+INSERT IGNORE INTO categories (name, slug, description) VALUES
+  ('Story Books', 'story-books', 'Stories and tales for readers of every age.'),
+  ('Novels', 'novels', 'Long-form fiction from Ghana and around the world.'),
+  ('Fictional Books', 'fictional-books', 'Imaginative fiction, classics, and contemporary stories.'),
+  ('Educational Books', 'educational-books', 'Learning resources for school and lifelong study.'),
+  ('Textbooks', 'textbooks', 'Curriculum-aligned books for learners and educators.'),
+  ('Children''s Books', 'childrens-books', 'Illustrated stories and books for young readers.'),
+  ('Inspirational Books', 'inspirational-books', 'Books for reflection, motivation, and personal growth.');
+
 INSERT IGNORE INTO authors (name) VALUES
   ('Ama Ata Aidoo'),
   ('Ayi Kwei Armah'),
@@ -605,6 +643,94 @@ VALUES
   (3, 4, '9789988550004', 'Ananse and the Wisdom Pot', 'ananse-and-the-wisdom-pot', 'A retelling of a traditional Ananse story for young readers.', '2021-08-15', 48, 42.00, NULL, 20, 'active'),
   (4, 3, '9789988550005', 'African History: An Introduction', 'african-history-an-introduction', 'An accessible overview of major periods and themes in African history.', '2020-03-10', 260, 110.00, 99.00, 8, 'active'),
   (6, 3, '9789988550006', 'Building Better Habits', 'building-better-habits', 'A concise guide to setting goals and building lasting routines.', '2023-01-20', 156, 68.00, NULL, 13, 'active');
+
+INSERT IGNORE INTO authors (name) VALUES
+  ('Paulo Coelho'),
+  ('James Clear'),
+  ('Chimamanda Ngozi Adichie'),
+  ('Eric Carle'),
+  ('Harper Lee'),
+  ('Jane Austen'),
+  ('George Orwell'),
+  ('J. R. R. Tolkien'),
+  ('Antoine de Saint-Exupéry'),
+  ('E. B. White'),
+  ('Trevor Noah'),
+  ('Yuval Noah Harari');
+
+INSERT IGNORE INTO publishers (name, website) VALUES
+  ('Harper Perennial', NULL),
+  ('Penguin Classics', NULL),
+  ('Signet Classics', NULL),
+  ('Mariner Books', NULL),
+  ('Harcourt', NULL),
+  ('HarperCollins', NULL),
+  ('Spiegel & Grau', NULL);
+
+INSERT IGNORE INTO books
+  (category_id, publisher_id, isbn, title, slug, description, author_text, cover_image, publication_date, page_count, price, stock_quantity, status)
+SELECT c.id, p.id, sample.isbn, sample.title, sample.slug, sample.description, sample.author_name,
+       CONCAT('https://covers.openlibrary.org/b/isbn/', sample.isbn, '-M.jpg'),
+       sample.publication_date, sample.page_count, sample.price, sample.stock_quantity, 'active'
+FROM (
+  SELECT '9780061122415' AS isbn, 'The Alchemist' AS title, 'the-alchemist' AS slug,
+         'A fable about a young shepherd who follows a dream in search of treasure and meaning.' AS description,
+         'Paulo Coelho' AS author_name, '1988-01-01' AS publication_date, 208 AS page_count, 89.00 AS price, 18 AS stock_quantity,
+         'novels' AS category_slug, 'Heinemann' AS publisher_name
+  UNION ALL
+  SELECT '9780735211292', 'Atomic Habits', 'atomic-habits',
+         'A practical guide to building good habits and making small changes that compound over time.',
+         'James Clear', '2018-10-16', 320, 125.00, 14, 'inspirational-books', 'Ghana University Press'
+  UNION ALL
+  SELECT '9781616202415', 'Purple Hibiscus', 'purple-hibiscus',
+         'A coming-of-age novel about family, freedom, and a young woman finding her voice.',
+         'Chimamanda Ngozi Adichie', '2003-10-30', 307, 98.00, 12, 'fictional-books', 'African Writers Series'
+  UNION ALL
+  SELECT '9780399226908', 'The Very Hungry Caterpillar', 'the-very-hungry-caterpillar',
+         'A colourful picture book following a caterpillar through its early days and transformation.',
+         'Eric Carle', '1969-06-03', 32, 54.00, 20, 'childrens-books', 'Anansesem Press'
+  UNION ALL
+  SELECT '9780061120084', 'To Kill a Mockingbird', 'to-kill-a-mockingbird',
+         'A novel exploring childhood, empathy, justice, and moral courage in a small Southern town.',
+         'Harper Lee', '1960-07-11', 336, 92.00, 10, 'novels', 'Harper Perennial'
+  UNION ALL
+  SELECT '9780141439518', 'Pride and Prejudice', 'pride-and-prejudice',
+         'Jane Austen’s classic novel of manners, family, first impressions, and love.',
+         'Jane Austen', '1813-01-28', 480, 68.00, 14, 'fictional-books', 'Penguin Classics'
+  UNION ALL
+  SELECT '9780451524935', 'Nineteen Eighty-Four', 'nineteen-eighty-four',
+         'A dystopian novel about surveillance, power, and the control of truth.',
+         'George Orwell', '1949-06-08', 328, 75.00, 12, 'fictional-books', 'Signet Classics'
+  UNION ALL
+  SELECT '9780547928227', 'The Hobbit', 'the-hobbit',
+         'A fantasy adventure about Bilbo Baggins and a journey to reclaim a dwarven homeland.',
+         'J. R. R. Tolkien', '1937-09-21', 300, 110.00, 9, 'story-books', 'Mariner Books'
+  UNION ALL
+  SELECT '9780156012195', 'The Little Prince', 'the-little-prince',
+         'A poetic tale of friendship and discovery told by a pilot stranded in the desert.',
+         'Antoine de Saint-Exupéry', '1943-04-06', 96, 59.00, 18, 'childrens-books', 'Harcourt'
+  UNION ALL
+  SELECT '9780064400558', 'Charlotte’s Web', 'charlottes-web',
+         'A children’s story about an unlikely friendship between a pig and a barn spider.',
+         'E. B. White', '1952-10-15', 192, 65.00, 15, 'story-books', 'HarperCollins'
+  UNION ALL
+  SELECT '9780399588198', 'Born a Crime', 'born-a-crime',
+         'Trevor Noah reflects on growing up in South Africa during and after apartheid.',
+         'Trevor Noah', '2016-11-15', 304, 99.00, 8, 'inspirational-books', 'Spiegel & Grau'
+  UNION ALL
+  SELECT '9780062316097', 'Sapiens', 'sapiens',
+         'An overview of human history, from early humans to modern societies.',
+         'Yuval Noah Harari', '2011-01-01', 464, 135.00, 7, 'educational-books', 'HarperCollins'
+) AS sample
+INNER JOIN categories c ON c.slug = sample.category_slug
+INNER JOIN publishers p ON p.name = sample.publisher_name;
+
+UPDATE books
+SET cover_image = CONCAT('https://covers.openlibrary.org/b/isbn/', isbn, '-M.jpg')
+WHERE cover_image IS NULL
+  AND isbn IN ('9780435909918', '9780435905287', '9780435905256', '9789988550001',
+               '9789988550002', '9780435905447', '9789988550003', '9789988550004',
+               '9789988550005', '9789988550006');
 
 INSERT IGNORE INTO book_authors (book_id, author_id, author_order) VALUES
   (1, 1, 1),

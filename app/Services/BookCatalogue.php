@@ -15,7 +15,7 @@ final class BookCatalogue
         $sql = 'SELECT b.id, b.title, b.slug, b.description, b.price, b.discount_price,
                        b.stock_quantity, b.cover_image, c.name AS category_name,
                        p.name AS publisher_name,
-                       GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \') AS authors,
+                       COALESCE(NULLIF(GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \'), \'\'), b.author_text) AS authors,
                        COALESCE(rating_stats.average_rating, 0) AS average_rating,
                        COALESCE(rating_stats.review_count, 0) AS review_count,
                        COALESCE(sales_stats.units_sold, 0) AS units_sold
@@ -75,7 +75,7 @@ final class BookCatalogue
     {
         $statement = $pdo->prepare(
             'SELECT b.*, c.name AS category_name, p.name AS publisher_name,
-                    GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \') AS authors,
+                    COALESCE(NULLIF(GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \'), \'\'), b.author_text) AS authors,
                     COALESCE(rating_stats.average_rating, 0) AS average_rating,
                     COALESCE(rating_stats.review_count, 0) AS review_count
              FROM books b
@@ -125,11 +125,24 @@ final class BookCatalogue
         return $statement->fetchAll();
     }
 
+    public static function sellers(PDO $pdo): array
+    {
+        $statement = $pdo->query(
+            'SELECT DISTINCT s.id, s.store_name
+             FROM sellers s
+             INNER JOIN books b ON b.seller_id = s.id AND b.status = \'active\'
+             WHERE s.verification_status = \'approved\'
+             ORDER BY s.store_name'
+        );
+
+        return $statement->fetchAll();
+    }
+
     public static function bestSellers(PDO $pdo, int $limit): array
     {
         $statement = $pdo->prepare(
             'SELECT b.id, b.title, b.slug, b.price, b.discount_price,
-                    GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \') AS authors,
+                    COALESCE(NULLIF(GROUP_CONCAT(a.name ORDER BY ba.author_order SEPARATOR \', \'), \'\'), b.author_text) AS authors,
                     sales_stats.units_sold
              FROM books b
              INNER JOIN (
@@ -205,6 +218,11 @@ final class BookCatalogue
         if (!empty($filters['publisher_id'])) {
             $conditions[] = 'b.publisher_id = :publisher_id';
             $parameters['publisher_id'] = (int) $filters['publisher_id'];
+        }
+
+        if (!empty($filters['seller_id'])) {
+            $conditions[] = 'b.seller_id = :seller_id';
+            $parameters['seller_id'] = (int) $filters['seller_id'];
         }
 
         if (isset($filters['min_price']) && $filters['min_price'] !== '') {

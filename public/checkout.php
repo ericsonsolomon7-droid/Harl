@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use Bookstore\Services\CustomerAccount;
 use Bookstore\Services\CustomerCart;
+use Bookstore\Services\Paystack;
 use function Bookstore\Config\bootstrap;
 use function Bookstore\Config\database;
 use function Bookstore\Middleware\requireRole;
@@ -18,6 +19,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATO
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Middleware' . DIRECTORY_SEPARATOR . 'authorization.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Services' . DIRECTORY_SEPARATOR . 'CustomerAccount.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Services' . DIRECTORY_SEPARATOR . 'CustomerCart.php';
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Services' . DIRECTORY_SEPARATOR . 'Paystack.php';
 
 bootstrap();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -39,9 +41,11 @@ $quote = null;
 $confirmation = null;
 $confirmationItems = [];
 $addresses = [];
+$paystackAvailable = false;
 
 try {
     $pdo = database();
+    $paystackAvailable = Paystack::isConfigured();
     $user = requireRole($pdo, 'customer', $basePath . '/login.php');
     $cart = new CustomerCart($pdo);
     $account = new CustomerAccount($pdo);
@@ -96,6 +100,8 @@ try {
                     http_response_code(400);
                     $errorMessage = 'Choose a valid checkout action.';
                 } elseif ($action === 'place_order') {
+                    $rawPaymentMethod = $_POST['payment_method'] ?? '';
+                    $paymentMethod = is_string($rawPaymentMethod) ? $rawPaymentMethod : '';
                     $cachedQuote = $_SESSION['checkout_quote'] ?? null;
                     $quoteIsCurrent = is_array($cachedQuote)
                         && isset($cachedQuote['address_id'], $cachedQuote['coupon_code'], $cachedQuote['created_at'])
@@ -106,12 +112,37 @@ try {
                     if (!$quoteIsCurrent) {
                         unset($_SESSION['checkout_quote']);
                         $errorMessage = 'Review the current address and order total before placing your order.';
+                    } elseif (!in_array($paymentMethod, ['cash_on_delivery', 'paystack'], true)
+                        || ($paymentMethod === 'paystack' && !$paystackAvailable)) {
+                        $errorMessage = 'Choose a payment method that is currently available.';
                     } else {
                         $expectedQuote = $cachedQuote;
                         unset($expectedQuote['address_id'], $expectedQuote['coupon_code'], $expectedQuote['created_at']);
-                        $orderNumber = $cart->placeOrder((int) $user['id'], $selectedAddressId, $couponCode, $expectedQuote);
+                        $orderNumber = $cart->placeOrder(
+                            (int) $user['id'],
+                            $selectedAddressId,
+                            $couponCode,
+                            $expectedQuote,
+                            $paymentMethod
+                        );
                         unset($_SESSION['checkout_quote']);
                         $_SESSION['cart_item_count'] = 0;
+                        if ($paymentMethod === 'paystack') {
+                            try {
+                                $authorizationUrl = (new Paystack($pdo))->initializeOrder((int) $user['id'], $orderNumber);
+                                header('Location: ' . $authorizationUrl, true, 303);
+                                exit;
+                            } catch (DomainException $exception) {
+                                setFlashMessage('error', $exception->getMessage());
+                                header('Location: ' . $basePath . '/checkout.php?order=' . rawurlencode($orderNumber), true, 303);
+                                exit;
+                            } catch (RuntimeException $exception) {
+                                error_log('Bookstore Paystack checkout setup failed: ' . $exception->getMessage());
+                                setFlashMessage('error', 'Paystack checkout could not start. You can retry payment from this order.');
+                                header('Location: ' . $basePath . '/checkout.php?order=' . rawurlencode($orderNumber), true, 303);
+                                exit;
+                            }
+                        }
                         setFlashMessage('success', 'Your order has been placed. Payment is due on delivery.');
                         header('Location: ' . $basePath . '/checkout.php?order=' . rawurlencode($orderNumber), true, 303);
                         exit;

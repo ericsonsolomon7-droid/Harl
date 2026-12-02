@@ -12,7 +12,7 @@ $coverPath = bookCoverPath($book['cover_image'] ?? null);
 <article class="book-card<?= ($viewMode ?? 'grid') === 'list' ? ' book-card-list' : '' ?>">
   <a class="book-cover cover-tone-<?= $index % 6 ?>" href="<?= escapeHtml($basePath) ?>/book.php?slug=<?= rawurlencode((string) $book['slug']) ?>" aria-label="View <?= escapeHtml($title) ?>">
     <?php if ($coverPath !== null): ?>
-      <img src="<?= escapeHtml($basePath . '/' . $coverPath) ?>" alt="Cover of <?= escapeHtml($title) ?>" loading="lazy">
+      <img src="<?= escapeHtml(str_starts_with($coverPath, 'https://') ? $coverPath : $basePath . '/' . $coverPath) ?>" alt="Cover of <?= escapeHtml($title) ?>" loading="lazy">
     <?php else: ?>
       <span class="cover-category"><?= escapeHtml($book['category_name'] ?? 'BOOKS') ?></span>
       <span class="cover-initial" aria-hidden="true"><?= escapeHtml(strtoupper(substr($title, 0, 1))) ?></span>

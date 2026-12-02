@@ -56,6 +56,17 @@ if ($publisherInput !== '') {
     }
 }
 
+$sellerInput = requestText('seller', 20);
+$sellerId = null;
+if ($sellerInput !== '') {
+    $validatedSellerId = filter_var($sellerInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($validatedSellerId === false) {
+        $errors[] = 'Choose a valid seller.';
+    } else {
+        $sellerId = $validatedSellerId;
+    }
+}
+
 $minPrice = requestPrice('min_price', $errors);
 $maxPrice = requestPrice('max_price', $errors);
 if ($minPrice !== null && $maxPrice !== null && (float) $minPrice > (float) $maxPrice) {
@@ -87,6 +98,7 @@ $filters = [
     'search' => $searchQuery,
     'category' => $category,
     'publisher_id' => $publisherId,
+    'seller_id' => $sellerId,
     'min_price' => $minPrice,
     'max_price' => $maxPrice,
     'min_rating' => $minRating,
@@ -97,6 +109,7 @@ try {
     $pdo = database();
     $categories = BookCatalogue::categories($pdo);
     $publishers = BookCatalogue::publishers($pdo);
+    $sellers = BookCatalogue::sellers($pdo);
     $totalBooks = BookCatalogue::count($pdo, $filters);
     $pageSize = 12;
     $pageCount = max(1, (int) ceil($totalBooks / $pageSize));
@@ -126,6 +139,7 @@ $queryParameters = [
     'q' => $searchQuery,
     'category' => $category,
     'publisher' => $publisherId,
+    'seller' => $sellerId,
     'min_price' => $minPrice,
     'max_price' => $maxPrice,
     'rating' => $minRating,
@@ -172,6 +186,14 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . '
           <option value="">All publishers</option>
           <?php foreach ($publishers as $item): ?>
             <option value="<?= (int) $item['id'] ?>" <?= $publisherId === (int) $item['id'] ? 'selected' : '' ?>><?= escapeHtml($item['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+
+        <label class="filter-label" for="seller">Seller</label>
+        <select class="filter-input" id="seller" name="seller">
+          <option value="">All sellers</option>
+          <?php foreach ($sellers as $item): ?>
+            <option value="<?= (int) $item['id'] ?>" <?= $sellerId === (int) $item['id'] ? 'selected' : '' ?>><?= escapeHtml($item['store_name']) ?></option>
           <?php endforeach; ?>
         </select>
 

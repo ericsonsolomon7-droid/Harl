@@ -3,7 +3,7 @@
   <section class="auth-panel">
     <span class="eyebrow">JOIN THE MARKETPLACE</span>
     <h1>Open your book store.</h1>
-    <p class="auth-intro">Apply to sell on The Reading Room. Every seller and book listing is reviewed by our administrator.</p>
+    <p class="auth-intro">Apply to join BookHub Ghana as an author or bookshop. Every seller and book listing is reviewed by our administrator.</p>
     <?php if ($successMessage !== ''): ?><div class="form-notice form-notice-success" role="status"><?= escapeHtml($successMessage) ?><br><a href="<?= escapeHtml($basePath) ?>/login.php">Sign in after approval</a></div><?php endif; ?>
     <?php if ($errorMessage !== ''): ?><div class="form-errors" role="alert"><?= escapeHtml($errorMessage) ?></div><?php endif; ?>
     <?php if ($successMessage === ''): ?>

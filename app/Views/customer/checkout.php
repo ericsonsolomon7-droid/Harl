@@ -42,8 +42,16 @@ use function Bookstore\Support\formatGhs;
         <div class="customer-section-heading checkout-payment-heading"><div><span class="eyebrow">STEP 2</span><h2>Payment method</h2></div></div>
         <label class="payment-choice">
           <input type="radio" name="payment_method" value="cash_on_delivery" checked>
-          <span><strong>Cash on Delivery</strong><small>Pay when your order arrives. Online payment methods are not enabled.</small></span>
+          <span><strong>Cash on Delivery</strong><small>Pay when your order arrives.</small></span>
         </label>
+        <?php if ($paystackAvailable): ?>
+          <label class="payment-choice">
+            <input type="radio" name="payment_method" value="paystack">
+            <span><strong>Pay online with Paystack</strong><small>Pay securely by card or supported mobile money on Paystack.</small></span>
+          </label>
+        <?php else: ?>
+          <p class="cart-summary-note">Paystack online payments are unavailable until the server is configured with a Paystack secret key and PHP cURL.</p>
+        <?php endif; ?>
 
         <label class="checkout-address-label" for="coupon-code">Discount coupon <span class="field-optional">Optional</span></label>
         <div class="coupon-entry">
@@ -65,13 +73,13 @@ use function Bookstore\Support\formatGhs;
           <?php if ($quote['coupon_id'] !== null): ?><p><span>Discount</span><strong>−<?= escapeHtml(formatGhs(CustomerCart::formatMoney($quote['discount_cents']))) ?></strong></p><?php endif; ?>
           <p><span>Delivery</span><strong><?= escapeHtml(formatGhs(CustomerCart::formatMoney($quote['delivery_cents']))) ?></strong></p>
           <p><span>Tax</span><strong><?= escapeHtml(formatGhs(CustomerCart::formatMoney($quote['tax_cents']))) ?></strong></p>
-          <p class="checkout-total"><span>Total due on delivery</span><strong><?= escapeHtml(formatGhs(CustomerCart::formatMoney($quote['total_cents']))) ?></strong></p>
-          <button class="button button-dark" type="submit" name="action" value="place_order">Place Cash on Delivery order <span aria-hidden="true">→</span></button>
+          <p class="checkout-total"><span>Order total</span><strong><?= escapeHtml(formatGhs(CustomerCart::formatMoney($quote['total_cents']))) ?></strong></p>
+          <button class="button button-dark" type="submit" name="action" value="place_order">Place order <span aria-hidden="true">→</span></button>
         <?php else: ?>
           <p class="cart-summary-note">Choose an address and update the order total before placing your order.</p>
           <button class="button button-dark" type="submit" name="action" value="review">Review order total <span aria-hidden="true">→</span></button>
         <?php endif; ?>
-        <p class="cart-summary-note">Your order is unpaid until Cash on Delivery is collected. No payment is processed online.</p>
+        <p class="cart-summary-note">Paystack payments are confirmed by the server before your order is marked paid. Cash on Delivery remains unpaid until collected.</p>
       </aside>
     </form>
   <?php endif; ?>
