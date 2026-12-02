@@ -4,9 +4,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends mariadb-client libcurl4-openssl-dev \
     && docker-php-ext-install pdo_mysql curl \
     && for module in mpm_event mpm_worker; do \
-        if [ -e "/etc/apache2/mods-enabled/$module.load" ]; then a2dismod "$module"; fi; \
+        module_file="/etc/apache2/mods-enabled/$module.load"; \
+        if [ -e "$module_file" ] || [ -L "$module_file" ]; then a2dismod "$module"; fi; \
     done \
     && a2enmod mpm_prefork rewrite headers \
+    && apache2ctl -t \
     && rm -rf /var/lib/apt/lists/*
 
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
