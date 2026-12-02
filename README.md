@@ -88,7 +88,7 @@ Static checks for required tables, sample books, catalogue filters, customer/adm
 
 ### Railway deployment
 
-The production site is hosted at `https://harl-production.up.railway.app`. Attach persistent Railway volumes to the Harl service at both `/var/www/html/storage/uploads/ebooks` (private book PDFs) and `/var/www/html/public/uploads/sellers` (seller logos and book covers). The container startup prepares these directories for Apache; uploaded files otherwise may be lost when the service is redeployed.
+The production site is hosted at `https://harl-production.up.railway.app`. Attach a persistent Railway volume to the Harl service at `/var/www/html/storage/uploads/ebooks`. The container startup stores private book PDFs there and links the seller-logo/book-cover directory under `public/` to a subdirectory on that volume. Uploaded files otherwise may be lost when the service is redeployed.
 
 Set `APP_URL=https://harl-production.up.railway.app`, `PAYSTACK_CALLBACK_URL=https://harl-production.up.railway.app/paystack-callback.php`, and the Paystack secret key in Railway's service variables. Configure the Paystack webhook as `https://harl-production.up.railway.app/paystack-webhook.php`. Keep live keys in Railway, never in GitHub or chat. For an existing production database, back it up and verify which migrations have already run before applying any; do not import the fresh-install schema over it.
 

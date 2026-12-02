@@ -5,8 +5,13 @@ PORT="${PORT:-8080}"
 sed -i "s/8080/$PORT/g" /etc/apache2/sites-available/000-default.conf
 
 pdf_upload_directory=/var/www/html/storage/uploads/ebooks
-seller_upload_directory=/var/www/html/public/uploads/sellers
+seller_upload_directory="$pdf_upload_directory/sellers"
+public_seller_upload_directory=/var/www/html/public/uploads/sellers
 mkdir -p "$pdf_upload_directory" "$seller_upload_directory"
+if [ -d "$public_seller_upload_directory" ] && [ ! -L "$public_seller_upload_directory" ]; then
+  rmdir "$public_seller_upload_directory"
+fi
+ln -sfn "$seller_upload_directory" "$public_seller_upload_directory"
 chown www-data:www-data "$pdf_upload_directory" "$seller_upload_directory"
 chmod 0750 "$pdf_upload_directory" "$seller_upload_directory"
 
