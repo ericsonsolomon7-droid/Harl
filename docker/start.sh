@@ -71,6 +71,46 @@ initialize_database() {
   done
 
   if ! mysql --connect-timeout=5 -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "CREATE TABLE IF NOT EXISTS purchases (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      user_id BIGINT UNSIGNED NOT NULL,
+      book_id BIGINT UNSIGNED NOT NULL,
+      order_id BIGINT UNSIGNED NOT NULL,
+      purchased_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_purchases_user_book (user_id, book_id),
+      KEY idx_purchases_order (order_id),
+      CONSTRAINT fk_purchases_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+      CONSTRAINT fk_purchases_book FOREIGN KEY (book_id) REFERENCES books (id) ON DELETE CASCADE,
+      CONSTRAINT fk_purchases_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE RESTRICT
+    ) ENGINE=InnoDB;"; then
+    echo "Could not ensure the purchases table exists in $DB_DATABASE" >&2
+    return
+  fi
+
+  sample_pdf_column=$(mysql --connect-timeout=5 -N -B -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'books' AND column_name = 'sample_pdf';") || {
+    echo "Could not check the books.sample_pdf column in $DB_DATABASE" >&2
+    return
+  }
+  if [ "$sample_pdf_column" != "1" ] && ! mysql --connect-timeout=5 -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "ALTER TABLE books ADD COLUMN sample_pdf VARCHAR(500) NULL;"; then
+    echo "Could not ensure the books.sample_pdf column exists in $DB_DATABASE" >&2
+    return
+  fi
+
+  full_pdf_column=$(mysql --connect-timeout=5 -N -B -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'books' AND column_name = 'full_pdf';") || {
+    echo "Could not check the books.full_pdf column in $DB_DATABASE" >&2
+    return
+  }
+  if [ "$full_pdf_column" != "1" ] && ! mysql --connect-timeout=5 -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "ALTER TABLE books ADD COLUMN full_pdf VARCHAR(500) NULL;"; then
+    echo "Could not ensure the books.full_pdf column exists in $DB_DATABASE" >&2
+    return
+  fi
+
+  if ! mysql --connect-timeout=5 -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
     -e "CREATE TABLE IF NOT EXISTS audit_logs (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       user_id BIGINT UNSIGNED NULL,
