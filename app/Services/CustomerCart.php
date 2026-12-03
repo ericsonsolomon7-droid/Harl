@@ -25,7 +25,7 @@ final class CustomerCart
         $items = $this->items($userId);
         $subtotalCents = 0;
         $itemCount = 0;
-        foreach ($items as $item) {
+        foreach ($items as &$item) {
             $unitCents = self::decimalCents($item['discount_price'] ?? $item['price']);
             $lineCents = $unitCents * (int) $item['quantity'];
             $item['unit_price'] = self::money($unitCents);
