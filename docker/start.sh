@@ -70,6 +70,23 @@ initialize_database() {
     sleep 2
   done
 
+  if ! mysql --connect-timeout=5 -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+    -e "CREATE TABLE IF NOT EXISTS audit_logs (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      user_id BIGINT UNSIGNED NULL,
+      action VARCHAR(120) NOT NULL,
+      details JSON NULL,
+      ip_address VARBINARY(16) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      KEY idx_audit_logs_user_date (user_id, created_at),
+      KEY idx_audit_logs_action_date (action, created_at),
+      CONSTRAINT fk_audit_logs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+    ) ENGINE=InnoDB;"; then
+    echo "Could not ensure the audit_logs table exists in $DB_DATABASE" >&2
+    return
+  fi
+
   table_count=$(mysql --connect-timeout=5 -N -B -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
     -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users', 'categories', 'books');" 2>/dev/null || printf '0')
 
